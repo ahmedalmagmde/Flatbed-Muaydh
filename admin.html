@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة سطحة معيض</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:560px;padding:16px;font:16px/1.6 Tahoma,sans-serif;background:#0e1013;color:#f5f3ee}
+h1{color:#f4ab00;text-align:center}
+input,select,button{font:inherit;width:100%;padding:11px;border-radius:8px;border:1px solid #444;margin-bottom:8px;background:#181b20;color:#f5f3ee}
+button{background:#f4ab00;color:#111;border:0;font-weight:700;cursor:pointer}
+.d{background:#181b20;border-radius:12px;padding:12px;margin-bottom:10px;border-inline-start:5px solid #777}
+.d.on{border-color:#f4ab00}
+.d img{width:80px;height:80px;object-fit:cover;border-radius:8px}
+.d button{width:auto;padding:6px 18px;margin:6px 0 0 8px}
+.del{background:#c0392b;color:#fff}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>لوحة سطحة معيض</h1>
+<form id="login">
+<input id="pass" type="password" placeholder="كلمة السر" required>
+<button>دخول</button>
+</form>
+<p id="msg" role="status"></p>
+<div id="panel" hidden>
+<form id="add">
+<h2>إضافة سطحة</h2>
+<input id="name" placeholder="اسم السائق" required>
+<input id="phone" type="tel" placeholder="رقم الجوال" required>
+<input id="location" placeholder="الموقع" required>
+<select id="type"><option>سطحة عادية</option><option>سطحة هيدروليك</option><option>ونش</option><option>أخرى</option></select>
+<input id="photo" type="file" accept="image/*">
+<button>إضافة</button>
+</form>
+<h2>السطحات والطلبات</h2>
+<button id="refresh" type="button">تحديث</button>
+<div id="list"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let pass = '';
+const API = 'https://script.google.com/macros/s/AKfycbxnZWobTI0QfjiSi-KFpBk3CTi-diG8RaCaAW8GgM-kttQehfe1U6JCvP_rjKPE1v4lzA/exec';
+async function call(fn, args, done) {
+  $('msg').textContent = 'لحظة...';
+  try {
+    const r = await (await fetch(API, { method: 'POST', body: JSON.stringify({ admin: fn, pass, args }) })).json();
+    if (r.error) throw new Error(r.error);
+    $('msg').textContent = '';
+    render(r.rows);
+    if (done) done();
+  } catch (e) {
+    $('msg').textContent = e.message;
+  }
+}
+function el(tag, text, cls) {
+  const n = document.createElement(tag);
+  if (text) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+function render(rows) {
+  $('login').hidden = true;
+  $('panel').hidden = false;
+  $('list').textContent = '';
+  if (!rows.length) $('list').textContent = 'ما فيه طلبات';
+  rows.reverse().forEach(d => {
+    const card = el('div', '', d.ok ? 'd on' : 'd');
+    if (d.image) { const i = el('img'); i.src = d.image; i.alt = ''; card.append(i); }
+    card.append(el('div', d.name + ' | ' + d.phone), el('div', d.location + ' | ' + d.type),
+      el('div', d.ok ? 'ظاهرة للزوار' : 'تنتظر الموافقة'));
+    const toggle = el('button', d.ok ? 'إخفاء' : 'موافقة');
+    toggle.onclick = () => call('adminSet', [d.row, d.phone, d.ok ? 'hide' : 'show']);
+    const del = el('button', 'حذف', 'del');
+    del.onclick = () => {
+      if (del.textContent === 'حذف') del.textContent = 'اضغط مرة ثانية للتأكيد';
+      else call('adminSet', [d.row, d.phone, 'del']);
+    };
+    card.append(toggle, del);
+    $('list').append(card);
+  });
+}
+function shrink(file) {
+  return new Promise((ok, no) => {
+    if (!file) return ok('');
+    const i = new Image();
+    i.onload = () => {
+      const c = document.createElement('canvas'), k = Math.min(1, 240 / Math.max(i.width, i.height));
+      c.width = i.width * k; c.height = i.height * k;
+      c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+      ok(c.toDataURL('image/jpeg', .7));
+    };
+    i.onerror = no;
+    i.src = URL.createObjectURL(file);
+  });
+}
+$('login').onsubmit = e => { e.preventDefault(); pass = $('pass').value; call('adminList', []); };
+$('refresh').onclick = () => call('adminList', []);
+$('add').onsubmit = async e => {
+  e.preventDefault();
+  const d = {};
+  ['name', 'phone', 'location', 'type'].forEach(k => d[k] = $(k).value);
+  try { d.image = await shrink($('photo').files[0]); }
+  catch (x) { $('msg').textContent = 'الصورة ما انقرأت'; return; }
+  call('adminAdd', [d], () => $('add').reset());
+};
+</script>
+</body>
+</html>

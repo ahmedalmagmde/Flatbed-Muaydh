@@ -9,8 +9,8 @@ function setup() {
 
 function doGet(e) {
   if (e && e.parameter.list) return json(getDrivers());
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('سطحة معيض')
+  return HtmlService.createHtmlOutputFromFile('Admin')
+    .setTitle('لوحة سطحة معيض')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -48,7 +48,50 @@ function register(d) {
     sh.getRange(row, 3).setNumberFormat('@'); // يحفظ الصفر في رقم الجوال
     sh.getRange(row, 1, 1, 7).setValues([[false, clean(d.name), clean(d.phone), clean(d.location), clean(d.type), okImg ? img : '', new Date()]]);
     sh.getRange(row, 1).insertCheckboxes();
+    return row;
   } finally {
     lock.releaseLock();
   }
+}
+
+// ===== لوحة الأدمن: كلمة السر في Project Settings > Script properties باسم ADMIN_PASS =====
+function check(pass) {
+  const real = PropertiesService.getScriptProperties().getProperty('ADMIN_PASS');
+  if (!real || pass !== real) {
+    Utilities.sleep(2000);
+    throw new Error('كلمة السر غلط');
+  }
+}
+
+function sheet() {
+  return SpreadsheetApp.getActive().getSheetByName(SHEET);
+}
+
+function adminList(pass) {
+  check(pass);
+  return sheet().getDataRange().getDisplayValues().slice(1)
+    .map((r, i) => ({ row: i + 2, ok: r[0] === 'TRUE', name: r[1], phone: r[2], location: r[3], type: r[4], image: r[5] }))
+    .filter(d => d.name);
+}
+
+function adminAdd(pass, d) {
+  check(pass);
+  sheet().getRange(register(d), 1).setValue(true);
+  return adminList(pass);
+}
+
+// action: show أو hide أو del
+function adminSet(pass, row, phone, action) {
+  check(pass);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (sheet().getRange(row, 3).getDisplayValue() === phone) {
+      if (action === 'del') sheet().deleteRow(row);
+      else sheet().getRange(row, 1).setValue(action === 'show');
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return adminList(pass);
 }

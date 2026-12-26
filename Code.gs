@@ -7,10 +7,21 @@ function setup() {
   sh.getRange(1, 1, 1, 7).setValues([['موافق', 'الاسم', 'الجوال', 'المدينة', 'النوع', 'الصورة', 'التاريخ']]);
 }
 
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter.list) return json(getDrivers());
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('سطحة معيض')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function doPost(e) {
+  register(JSON.parse(e.postData.contents));
+  return json({ ok: true });
+}
+
+function json(x) {
+  return ContentService.createTextOutput(JSON.stringify(x))
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
 // تظهر للزوار الصفوف المعلّم عليها "موافق" فقط

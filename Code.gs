@@ -15,8 +15,17 @@ function doGet(e) {
 }
 
 function doPost(e) {
-  register(JSON.parse(e.postData.contents));
-  return json({ ok: true });
+  const d = JSON.parse(e.postData.contents);
+  if (!d.admin) {
+    register(d);
+    return json({ ok: true });
+  }
+  const actions = { adminList: adminList, adminAdd: adminAdd, adminSet: adminSet };
+  try {
+    return json({ rows: actions[d.admin](d.pass, ...d.args) });
+  } catch (x) {
+    return json({ error: x.message });
+  }
 }
 
 function json(x) {
